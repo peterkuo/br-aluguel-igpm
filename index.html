@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Brazil Rent Reajuste &amp; Fine Calculator (Lei nº 8.245/1991) — offline annual rent adjustment by IPCA/IGP-M and proportional early-termination penalty calculator.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="BR Rent Reajuste &amp; Fine">
+  <meta property="og:description" content="Calculate annual Brazilian rent adjustments (IPCA / IGP-M) and Lei do Inquilinato proportional early-termination fines offline.">
+  <title>BR Rent Reajuste &amp; Fine</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle">BR Rent Reajuste &amp; Fine</strong>
+          <span class="region-badge" data-text="regionBadge">Brazil · BR</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help &amp; Law" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
+      <button id="modeReajuste" type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="reajuste" data-text="modeReajuste">Annual Reajuste</button>
+      <button id="modeMulta" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="multa" data-text="modeMulta">Termination Fine</button>
+    </nav>
+
+    <section class="card rent-card">
+      <div class="field">
+        <label for="rent" class="label" data-text="rentLabel">Current monthly rent (BRL)</label>
+        <div class="stepper">
+          <button id="rentDown" type="button" aria-label="-100">−100</button>
+          <input id="rent" type="number" inputmode="decimal" min="100" max="1000000" step="50" value="2500">
+          <button id="rentUp" type="button" aria-label="+100">+100</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="reajusteSection" class="mode-panel">
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span class="label" data-text="heroReajusteLabel">New adjusted monthly rent</span>
+          <span class="status-pill" data-status="safe" data-text="reajusteBadge">Lei 8.245/91 · Art. 18</span>
+        </div>
+        <div class="hero-metric">
+          <output id="reajusteHeroValue" dir="ltr">R$ 2.620,50</output>
+        </div>
+        <div class="hero-foot-grid">
+          <div class="foot-cell">
+            <span class="muted" data-text="monthlyDeltaLabel">Monthly difference</span>
+            <strong id="reajusteMonthlyDiff" class="num" dir="ltr">+R$ 120,50</strong>
+          </div>
+          <div class="foot-cell">
+            <span class="muted" data-text="annualDeltaLabel">12-month impact</span>
+            <strong id="reajusteAnnualDiff" class="num" dir="ltr">+R$ 1.446,00</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <span class="label" data-text="indexLabel">Adjustment index (12m reference)</span>
+          <div class="preset-grid" role="group">
+            <button type="button" class="seg-btn" data-index="ipca">
+              <strong data-text="presetIpca">IPCA (IBGE)</strong>
+              <small data-text="presetIpcaSub">4.82% · Official</small>
+            </button>
+            <button type="button" class="seg-btn" data-index="igpm">
+              <strong data-text="presetIgpm">IGP-M (FGV)</strong>
+              <small data-text="presetIgpmSub">6.26% · Market</small>
+            </button>
+            <button type="button" class="seg-btn" data-index="custom">
+              <strong data-text="presetCustom">Custom %</strong>
+              <small data-text="presetCustomSub">Negotiated</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="rate" class="label" data-text="rateLabel">Annual adjustment rate (%)</label>
+          <div class="stepper">
+            <button id="rateDown" type="button" aria-label="-0.5%">−0.5%</button>
+            <input id="rate" type="number" inputmode="decimal" min="-30" max="100" step="0.1" value="4.82">
+            <button id="rateUp" type="button" aria-label="+0.5%">+0.5%</button>
+          </div>
+          <input id="rateRange" type="range" min="-5" max="20" step="0.1" value="4.82" aria-label="Annual adjustment rate slider">
+        </div>
+      </section>
+
+      <section class="card compare-card">
+        <h2 class="chart-title" data-text="compareTitle">IPCA vs IGP-M Benchmark</h2>
+        <div class="compare-rows">
+          <div class="compare-row">
+            <div class="compare-meta">
+              <span data-text="compareIpca">With IPCA (4.82%)</span>
+              <strong id="compareIpcaVal" class="num" dir="ltr">R$ 2.620,50</strong>
+            </div>
+            <div class="bar-track"><div id="compareIpcaBar" class="bar-fill bar-ipca"></div></div>
+          </div>
+          <div class="compare-row">
+            <div class="compare-meta">
+              <span data-text="compareIgpm">With IGP-M (6.26%)</span>
+              <strong id="compareIgpmVal" class="num" dir="ltr">R$ 2.656,50</strong>
+            </div>
+            <div class="bar-track"><div id="compareIgpmBar" class="bar-fill bar-igpm"></div></div>
+          </div>
+        </div>
+        <p id="compareNote" class="muted"></p>
+      </section>
+    </section>
+
+    <section id="multaSection" class="mode-panel" hidden>
+      <section class="card hero-card" aria-live="polite">
+        <div class="hero-head">
+          <span class="label" data-text="heroMultaLabel">Proportional early-termination fine</span>
+          <span id="multaBadge" class="status-pill" data-status="safe" data-text="multaBadgeActive">Proportional · Art. 4</span>
+        </div>
+        <div class="hero-metric">
+          <output id="multaHeroValue" dir="ltr">R$ 4.500,00</output>
+          <span id="multaEqMonths" class="sub-metric num"></span>
+        </div>
+        <div class="hero-foot">
+          <span id="multaSavedHint" class="muted num"></span>
+        </div>
+      </section>
+
+      <section class="card controls-card">
+        <div class="field">
+          <span class="label" data-text="totalMonthsLabel">Contract term (months)</span>
+          <div class="term-row">
+            <div class="pill-row" role="group">
+              <button type="button" class="pill-sm" data-term="12">12m</button>
+              <button type="button" class="pill-sm" data-term="24">24m</button>
+              <button type="button" class="pill-sm" data-term="30">30m</button>
+              <button type="button" class="pill-sm" data-term="36">36m</button>
+            </div>
+            <div class="stepper compact-stepper">
+              <button id="totalMonthsDown" type="button" aria-label="-1">−1</button>
+              <input id="totalMonths" type="number" inputmode="numeric" min="1" max="120" step="1" value="30">
+              <button id="totalMonthsUp" type="button" aria-label="+1">+1</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="inspect-bar">
+            <label for="elapsed" class="label" data-text="elapsedMonthsLabel">Months fulfilled</label>
+            <strong id="monthsRemainingHint" class="muted num"></strong>
+          </div>
+          <div class="stepper">
+            <button id="elapsedDown" type="button" aria-label="-1">−1</button>
+            <input id="elapsed" type="number" inputmode="numeric" min="0" max="120" step="1" value="12">
+            <button id="elapsedUp" type="button" aria-label="+1">+1</button>
+          </div>
+          <input id="elapsedRange" type="range" min="0" max="30" step="1" value="12" aria-label="Months fulfilled slider">
+        </div>
+
+        <div class="field">
+          <span class="label" data-text="fineMonthsLabel">Contractual penalty basis</span>
+          <div class="preset-grid" role="group">
+            <button type="button" class="seg-btn" data-fine="1"><strong data-text="fine1x">1x rent</strong></button>
+            <button type="button" class="seg-btn" data-fine="2"><strong data-text="fine2x">2x rent</strong></button>
+            <button type="button" class="seg-btn" data-fine="3"><strong data-text="fine3x">3x rent (standard)</strong></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <button id="exemptToggle" type="button" class="toggle-btn" aria-pressed="false">
+            <span data-text="exemptToggleLabel">Employer-mandated job transfer (30-day written notice · Art. 4 sole §)</span>
+            <strong id="exemptState" data-text="exemptOff">Standard rule</strong>
+          </button>
+        </div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="chart-head">
+          <h2 class="chart-title" data-text="chartTitle">Proportional Fine Decay Curve</h2>
+          <div class="legend" dir="ltr">
+            <span class="leg-item"><i class="swatch swatch-net"></i><span data-text="chartLegendFine">Proportional fine</span></span>
+            <span class="leg-item"><i class="swatch swatch-gross"></i><span data-text="chartLegendFull">Full fine</span></span>
+          </div>
+        </div>
+        <div class="svg-wrap">
+          <svg id="fineSvg" viewBox="0 0 640 210" role="img" aria-label="Proportional fine decay chart"></svg>
+        </div>
+        <div class="breakdown-grid">
+          <div class="bd-cell">
+            <span data-text="bdFullFine">Full fine</span>
+            <strong id="bdFullFine" class="num" dir="ltr">R$ 0,00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdRemaining">Remaining term</span>
+            <strong id="bdRemaining" class="num" dir="ltr">0m</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdPropFine">Proportional fine</span>
+            <strong id="bdPropFine" class="num accent-text" dir="ltr">R$ 0,00</strong>
+          </div>
+          <div class="bd-cell">
+            <span data-text="bdSavings">Legal reduction</span>
+            <strong id="bdSavings" class="num" dir="ltr">R$ 0,00</strong>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="card action-card">
+      <div class="action-row">
+        <button id="copySummary" type="button" class="btn-secondary">
+          <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="copySummary">Copy summary</span>
+        </button>
+        <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+      </div>
+      <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Law</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Legal Basis (Brazil)</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="br-aluguel-igpm.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=br-aluguel-igpm&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
+</body>
+</html>
