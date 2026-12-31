@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "BR-RENT-AMOUNT-001: BRL centavos in [R$ 100.00, R$ 1,000,000.00], dot decimal, unsigned",
+      "regional": true
+    },
+    "rentField": {
+      "kind": "field",
+      "basis": "BR-RENT-FIELD-001: Invalid BRL rent retracts newRent and recovers cleanly",
+      "regional": true
+    },
+    "rateField": {
+      "kind": "field",
+      "basis": "BR-RATE-FIELD-001: Out-of-range custom rate (e.g. -150% or -50.01%) retracts output instead of silently clamping",
+      "regional": true
+    },
+    "deflationFloorBoundary": {
+      "kind": "boundary",
+      "basis": "BR-DEFLATION-FLOOR-001: Negative index keeps sign when floorAtZeroIfNegative=false and clamps to 0% when true",
+      "regional": true
+    },
+    "rateLowerBoundBoundary": {
+      "kind": "boundary",
+      "basis": "BR-RATE-MIN-50: -50.00% accepted, -50.01% rejected",
+      "regional": true
+    },
+    "remainingTermCapBoundary": {
+      "kind": "boundary",
+      "basis": "BR-MULTA-TERM-CAP: Elapsed months capped at totalMonths (30m lease, 29->1m fine, 30->0, 31->0)",
+      "regional": true
+    },
+    "ruleSetWindowBoundary": {
+      "kind": "boundary",
+      "basis": "BR-RULESET-WINDOW: Reference window active through 2027-01-15, rejected on 2027-01-16",
+      "regional": true
+    }
+  }
+}

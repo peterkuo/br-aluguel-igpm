@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html data-region="BR" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Brazil Rent Reajuste &amp; Fine Calculator (Lei nº 8.245/1991) — offline annual rent adjustment by IPCA/IGP-M and proportional early-termination penalty calculator.">
+  <meta name="description" content="Brazil Rent Reajuste &amp; Fine Calculator (Lei nº 8.245/1991) — offline annual rent adjustment by IPCA/IGP-M (Nov/2026 ref.) and proportional early-termination penalty calculator.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="BR Rent Reajuste &amp; Fine">
   <meta property="og:description" content="Calculate annual Brazilian rent adjustments (IPCA / IGP-M) and Lei do Inquilinato proportional early-termination fines offline.">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -28,37 +30,40 @@
   <main>
     <header class="topbar">
       <div class="brand">
-        <div class="title-row">
-          <strong id="appTitle">BR Rent Reajuste &amp; Fine</strong>
-          <span class="region-badge" data-text="regionBadge">Brazil · BR</span>
-        </div>
+        <strong id="appTitle">BR Rent Reajuste &amp; Fine</strong>
         <span class="ver-wrap" dir="ltr">
           <small id="version"></small>
           <small class="beta-tag">· Beta</small>
+          <small class="region-inline" data-text="regionBadge">Brasil · BR</small>
           <small class="byline">by TaiOne</small>
         </span>
       </div>
       <div class="top-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" aria-label="Help &amp; Law" aria-haspopup="dialog">?</button>
       </div>
     </header>
 
-    <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
-      <button id="modeReajuste" type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="reajuste" data-text="modeReajuste">Annual Reajuste</button>
-      <button id="modeMulta" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="multa" data-text="modeMulta">Termination Fine</button>
-    </nav>
+    <p id="lawReviewBanner" class="review-banner" role="status" hidden></p>
 
-    <section class="card rent-card">
-      <div class="field">
-        <label for="rent" class="label" data-text="rentLabel">Current monthly rent (BRL)</label>
-        <div class="stepper">
-          <button id="rentDown" type="button" aria-label="-100">−100</button>
-          <input id="rent" type="number" inputmode="decimal" min="100" max="1000000" step="50" value="2500">
-          <button id="rentUp" type="button" aria-label="+100">+100</button>
+    <div class="top-controls">
+      <nav class="mode-tabs" role="tablist" aria-label="Calculator mode">
+        <button id="modeReajuste" type="button" class="mode-tab" role="tab" aria-selected="true" data-mode="reajuste" data-text="modeReajuste">Annual Reajuste</button>
+        <button id="modeMulta" type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="multa" data-text="modeMulta">Termination Fine</button>
+      </nav>
+
+      <section class="card rent-card">
+        <div class="field">
+          <label for="rent" class="label" data-text="rentLabel">Current monthly rent (BRL)</label>
+          <div class="stepper">
+            <button id="rentDown" type="button" aria-label="-100">−100</button>
+            <input id="rent" type="number" inputmode="decimal" min="100" max="1000000" step="50" value="2500">
+            <button id="rentUp" type="button" aria-label="+100">+100</button>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
+
+    <p id="inputErrorBanner" class="error-banner" role="alert" hidden></p>
 
     <section id="reajusteSection" class="mode-panel">
       <section class="card hero-card" aria-live="polite">
@@ -68,6 +73,7 @@
         </div>
         <div class="hero-metric">
           <output id="reajusteHeroValue" dir="ltr">R$ 2.620,50</output>
+          <span id="reajusteActiveTag" class="active-tag num"></span>
         </div>
         <div class="hero-foot-grid">
           <div class="foot-cell">
@@ -83,19 +89,19 @@
 
       <section class="card controls-card">
         <div class="field">
-          <span class="label" data-text="indexLabel">Adjustment index (12m reference)</span>
+          <span class="label" data-text="indexLabel">Adjustment index (Nov/2026 12m ref.)</span>
           <div class="preset-grid" role="group">
             <button type="button" class="seg-btn" data-index="ipca">
               <strong data-text="presetIpca">IPCA (IBGE)</strong>
-              <small data-text="presetIpcaSub">4.82% · Official</small>
+              <small data-text="presetIpcaSub">4.82% · Nov/2026</small>
             </button>
             <button type="button" class="seg-btn" data-index="igpm">
               <strong data-text="presetIgpm">IGP-M (FGV)</strong>
-              <small data-text="presetIgpmSub">6.26% · Market</small>
+              <small data-text="presetIgpmSub">6.26% · Nov/2026</small>
             </button>
             <button type="button" class="seg-btn" data-index="custom">
               <strong data-text="presetCustom">Custom %</strong>
-              <small data-text="presetCustomSub">Negotiated</small>
+              <small data-text="presetCustomSub">Any month / neg.</small>
             </button>
           </div>
         </div>
@@ -104,26 +110,33 @@
           <label for="rate" class="label" data-text="rateLabel">Annual adjustment rate (%)</label>
           <div class="stepper">
             <button id="rateDown" type="button" aria-label="-0.5%">−0.5%</button>
-            <input id="rate" type="number" inputmode="decimal" min="-30" max="100" step="0.1" value="4.82">
+            <input id="rate" type="number" inputmode="decimal" min="-50" max="100" step="0.1" value="4.82">
             <button id="rateUp" type="button" aria-label="+0.5%">+0.5%</button>
           </div>
           <input id="rateRange" type="range" min="-5" max="20" step="0.1" value="4.82" aria-label="Annual adjustment rate slider">
         </div>
+
+        <div class="field">
+          <button id="floorZeroToggle" type="button" class="toggle-btn" aria-pressed="false">
+            <span data-text="floorZeroLabel">Contract zero-floor clause (freeze at 0% if index is negative)</span>
+            <strong id="floorZeroState" data-text="floorZeroOff">Allow negative</strong>
+          </button>
+        </div>
       </section>
 
       <section class="card compare-card">
-        <h2 class="chart-title" data-text="compareTitle">IPCA vs IGP-M Benchmark</h2>
+        <h2 class="chart-title" data-text="compareTitle">IPCA vs IGP-M (Nov/2026 ref.)</h2>
         <div class="compare-rows">
           <div class="compare-row">
             <div class="compare-meta">
-              <span data-text="compareIpca">With IPCA (4.82%)</span>
+              <span data-text="compareIpca">With IPCA (4.82%, Nov/2026)</span>
               <strong id="compareIpcaVal" class="num" dir="ltr">R$ 2.620,50</strong>
             </div>
             <div class="bar-track"><div id="compareIpcaBar" class="bar-fill bar-ipca"></div></div>
           </div>
           <div class="compare-row">
             <div class="compare-meta">
-              <span data-text="compareIgpm">With IGP-M (6.26%)</span>
+              <span data-text="compareIgpm">With IGP-M (6.26%, Nov/2026)</span>
               <strong id="compareIgpmVal" class="num" dir="ltr">R$ 2.656,50</strong>
             </div>
             <div class="bar-track"><div id="compareIgpmBar" class="bar-fill bar-igpm"></div></div>
@@ -144,6 +157,7 @@
           <span id="multaEqMonths" class="sub-metric num"></span>
         </div>
         <div class="hero-foot">
+          <span id="multaActiveTag" class="active-tag num"></span>
           <span id="multaSavedHint" class="muted num"></span>
         </div>
       </section>
@@ -190,7 +204,7 @@
 
         <div class="field">
           <button id="exemptToggle" type="button" class="toggle-btn" aria-pressed="false">
-            <span data-text="exemptToggleLabel">Employer-mandated job transfer (30-day written notice · Art. 4 sole §)</span>
+            <span data-text="exemptToggleLabel">Employer-mandated transfer to another locality + 30-day written notice (Art. 4 sole §)</span>
             <strong id="exemptState" data-text="exemptOff">Standard rule</strong>
           </button>
         </div>
@@ -245,6 +259,7 @@
       <h2 id="guide" data-text="help">Help &amp; Law</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <select id="language" aria-label="Language"></select>
 
     <button id="share" type="button" data-text="share">Share</button>
 

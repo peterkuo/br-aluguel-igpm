@@ -1,0 +1,571 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "br-aluguel-igpm",
+  "cases": [
+    {
+      "id": "BR-REAJUSTE-IPCA-NOV2026-2500",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art18",
+        "S3:IBGE-IPCA-2026-11",
+        "S4:FGV-IGPM-2026-11"
+      ],
+      "input": {
+        "mode": "reajuste",
+        "currentRent": "2500.00",
+        "indexPreset": "ipca",
+        "ratePct": "4.82",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "effectiveRateBps": "482",
+        "zeroFloorApplied": false,
+        "newRent": "262050",
+        "monthlyDiff": "12050",
+        "annualDiff": "144600",
+        "ipcaNewRent": "262050",
+        "igpmNewRent": "265650",
+        "igpmVsIpcaMonthly": "3600",
+        "igpmVsIpcaAnnual": "43200"
+      },
+      "derivation": [
+        "LAW-SPEC Case 1: 250000 centavos * (10000 + 482) / 10000 = 262050 (R$ 2,620.50)",
+        "monthlyDiff = 262050 - 250000 = +12050; annualDiff = 12050 * 12 = +144600",
+        "IGP-M Nov/2026: 250000 * 10626 / 10000 = 265650; diff = +3600/mo, +43200/yr"
+      ]
+    },
+    {
+      "id": "BR-REAJUSTE-IGPM-DEC2026-3000",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S2:Lei-10192/2001-Art2",
+        "S4:FGV-IGPM-2026-12"
+      ],
+      "input": {
+        "mode": "reajuste",
+        "currentRent": "3000.00",
+        "indexPreset": "custom",
+        "ratePct": "6.73",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "effectiveRateBps": "673",
+        "newRent": "320190",
+        "monthlyDiff": "20190",
+        "annualDiff": "242280"
+      },
+      "derivation": [
+        "LAW-SPEC Case 2: 300000 * (10000 + 673) / 10000 = 320190 (R$ 3,201.90)",
+        "monthlyDiff = 320190 - 300000 = +20190; annualDiff = 20190 * 12 = +242280"
+      ]
+    },
+    {
+      "id": "BR-REAJUSTE-DEFLATION-SIGNED-2500",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art18",
+        "S4:FGV-IGPM-2025-12"
+      ],
+      "input": {
+        "mode": "reajuste",
+        "currentRent": "2500.00",
+        "indexPreset": "custom",
+        "ratePct": "-1.05",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "activeRateBps": "-105",
+        "effectiveRateBps": "-105",
+        "zeroFloorApplied": false,
+        "newRent": "247375",
+        "monthlyDiff": "-2625",
+        "annualDiff": "-31500"
+      },
+      "derivation": [
+        "LAW-SPEC Case 3: floorAtZeroIfNegative=false preserves -105 bps",
+        "250000 * (10000 - 105) / 10000 = 250000 * 9895 / 10000 = 247375 (R$ 2,473.75)",
+        "monthlyDiff = 247375 - 250000 = -2625; annualDiff = -2625 * 12 = -31500"
+      ]
+    },
+    {
+      "id": "BR-REAJUSTE-DEFLATION-FLOOR-2000",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art18"
+      ],
+      "input": {
+        "mode": "reajuste",
+        "currentRent": "2000.00",
+        "indexPreset": "custom",
+        "ratePct": "-3.00",
+        "floorAtZeroIfNegative": true,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "activeRateBps": "-300",
+        "effectiveRateBps": "0",
+        "zeroFloorApplied": true,
+        "newRent": "200000",
+        "monthlyDiff": "0",
+        "annualDiff": "0"
+      },
+      "derivation": [
+        "LAW-SPEC Case 4: floorAtZeroIfNegative=true with -300 bps < 0 clamps effectiveRateBps to 0",
+        "newRent = 200000 (R$ 2,000.00); monthlyDiff = 0; annualDiff = 0"
+      ]
+    },
+    {
+      "id": "BR-MULTA-ART4-PROPORTIONAL-18OF30",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art4-caput"
+      ],
+      "input": {
+        "mode": "multa",
+        "currentRent": "2000.00",
+        "indexPreset": "ipca",
+        "ratePct": "4.82",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "effectiveElapsedMonths": "12",
+        "remainingMonths": "18",
+        "fullFine": "600000",
+        "rawProportionalFine": "360000",
+        "proportionalFine": "360000",
+        "savings": "240000",
+        "equivalentRentMonths": "180",
+        "isIndeterminate": false,
+        "isExempt": false
+      },
+      "derivation": [
+        "LAW-SPEC Case 5: fullFine = 200000 * 300 / 100 = 600000 (R$ 6,000.00)",
+        "remainingMonths = 30 - 12 = 18; proportionalFine = 600000 * 18 / 30 = 360000 (R$ 3,600.00)",
+        "savings = 600000 - 360000 = 240000; equivalentRentMonths = 360000 * 100 / 200000 = 180 (1.80x)"
+      ]
+    },
+    {
+      "id": "BR-MULTA-ART4-TRANSFER-EXEMPT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art4-paragrafo-unico"
+      ],
+      "input": {
+        "mode": "multa",
+        "currentRent": "2000.00",
+        "indexPreset": "ipca",
+        "ratePct": "4.82",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": true
+      },
+      "expected": {
+        "fullFine": "600000",
+        "rawProportionalFine": "360000",
+        "proportionalFine": "0",
+        "savings": "600000",
+        "equivalentRentMonths": "0",
+        "isExempt": true,
+        "isIndeterminate": false
+      },
+      "derivation": [
+        "LAW-SPEC Case 6a: employerTransfer=true (different locality + >=30d written notice)",
+        "proportionalFine = 0; savings = fullFine = 600000 (R$ 6,000.00)"
+      ]
+    },
+    {
+      "id": "BR-MULTA-TERM-COMPLETE-BOUNDARY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art4-Art46"
+      ],
+      "input": {
+        "mode": "multa",
+        "currentRent": "2000.00",
+        "indexPreset": "ipca",
+        "ratePct": "4.82",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "40",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "effectiveElapsedMonths": "30",
+        "remainingMonths": "0",
+        "proportionalFine": "0",
+        "savings": "600000",
+        "isIndeterminate": true,
+        "isExempt": false
+      },
+      "derivation": [
+        "LAW-SPEC Case 6b: effectiveElapsed = min(40, 30) = 30; remainingMonths = 0",
+        "proportionalFine = 600000 * 0 / 30 = 0; isIndeterminate proxy = true"
+      ]
+    },
+    {
+      "id": "BR-REAJUSTE-HALF-CENT-TIE-125",
+      "kind": "rounding",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art18"
+      ],
+      "input": {
+        "mode": "reajuste",
+        "currentRent": "125.00",
+        "indexPreset": "custom",
+        "ratePct": "-0.02",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "30",
+        "elapsedMonths": "12",
+        "fineMonths": "3.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "effectiveRateBps": "-2",
+        "newRent": "12498",
+        "monthlyDiff": "-2",
+        "annualDiff": "-24"
+      },
+      "derivation": [
+        "LAW-SPEC Case 7a: 12500 * 9998 / 10000 = 124975000 / 10000 = 12497 rem 5000",
+        "Exact half-cent HALF_UP rounds to 12498 (R$ 124.98); monthlyDiff = -2; annualDiff = -24"
+      ]
+    },
+    {
+      "id": "BR-MULTA-ONE-THIRD-ROUNDING-1000",
+      "kind": "rounding",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "br-lei-8245-2026-11-ref",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:Lei-8245/1991-Art4-caput"
+      ],
+      "input": {
+        "mode": "multa",
+        "currentRent": "1000.00",
+        "indexPreset": "ipca",
+        "ratePct": "4.82",
+        "floorAtZeroIfNegative": false,
+        "totalMonths": "3",
+        "elapsedMonths": "2",
+        "fineMonths": "1.00",
+        "employerTransfer": false
+      },
+      "expected": {
+        "remainingMonths": "1",
+        "fullFine": "100000",
+        "rawProportionalFine": "33333",
+        "proportionalFine": "33333",
+        "savings": "66667",
+        "equivalentRentMonths": "33"
+      },
+      "derivation": [
+        "LAW-SPEC Case 7b: 100000 * 1 / 3 = 33333 rem 1 (1*2 < 3) -> 33333 (R$ 333.33)",
+        "savings = 100000 - 33333 = 66667 (R$ 666.67); eqMonths = 33333 * 100 / 100000 = 33 (0.33x)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "BR-RENT-AMOUNT-001: BRL centavos in [R$ 100.00, R$ 1,000,000.00], dot decimal, unsigned",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "signed": false,
+      "empty": null,
+      "zero": null,
+      "min": "10000",
+      "max": "100000000",
+      "grouped": [
+        "2,500.50",
+        250050
+      ],
+      "extra": [
+        [
+          "99.99",
+          null
+        ],
+        [
+          "100.00",
+          10000
+        ],
+        [
+          "1000000.00",
+          100000000
+        ],
+        [
+          "1000000.01",
+          null
+        ],
+        [
+          "1,2,3",
+          null
+        ],
+        [
+          "２５００",
+          250000
+        ]
+      ]
+    },
+    "fields": {
+      "rentField": {
+        "basis": "BR-RENT-FIELD-001: Invalid BRL rent retracts newRent and recovers cleanly",
+        "field": "currentRent",
+        "outputId": "newRent",
+        "valid": [
+          "2500.00",
+          262050
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "99.99",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "2500.123",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "2500.00",
+            262050
+          ]
+        ]
+      },
+      "rateField": {
+        "basis": "BR-RATE-FIELD-001: Out-of-range custom rate (e.g. -150% or -50.01%) retracts output instead of silently clamping",
+        "field": "ratePct",
+        "outputId": "newRent",
+        "valid": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-1.05"
+          },
+          247375
+        ],
+        "cases": [
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": ""
+            },
+            null
+          ],
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": "-150"
+            },
+            null
+          ],
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": "-50.01"
+            },
+            null
+          ],
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": "100.01"
+            },
+            null
+          ],
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": "4.825"
+            },
+            null
+          ],
+          [
+            {
+              "indexPreset": "custom",
+              "ratePct": "-1.05"
+            },
+            247375
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "deflationFloorBoundary": {
+        "basis": "BR-DEFLATION-FLOOR-001: Negative index keeps sign when floorAtZeroIfNegative=false and clamps to 0% when true",
+        "field": "ratePct",
+        "outputId": "newRent",
+        "before": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-1.05",
+            "floorAtZeroIfNegative": false
+          },
+          247375
+        ],
+        "at": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-1.05",
+            "floorAtZeroIfNegative": true
+          },
+          250000
+        ],
+        "after": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "0.01",
+            "floorAtZeroIfNegative": true
+          },
+          250025
+        ]
+      },
+      "rateLowerBoundBoundary": {
+        "basis": "BR-RATE-MIN-50: -50.00% accepted, -50.01% rejected",
+        "field": "ratePct",
+        "outputId": "newRent",
+        "before": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-50.00",
+            "floorAtZeroIfNegative": false
+          },
+          125000
+        ],
+        "at": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-50.01",
+            "floorAtZeroIfNegative": false
+          },
+          null
+        ],
+        "after": [
+          {
+            "indexPreset": "custom",
+            "ratePct": "-49.99",
+            "floorAtZeroIfNegative": false
+          },
+          125025
+        ]
+      },
+      "remainingTermCapBoundary": {
+        "basis": "BR-MULTA-TERM-CAP: Elapsed months capped at totalMonths (30m lease, 29->1m fine, 30->0, 31->0)",
+        "field": "elapsedMonths",
+        "outputId": "proportionalFine",
+        "before": [
+          {
+            "currentRent": "2000.00",
+            "totalMonths": "30",
+            "elapsedMonths": "29",
+            "fineMonths": "3.00",
+            "employerTransfer": false
+          },
+          20000
+        ],
+        "at": [
+          {
+            "currentRent": "2000.00",
+            "totalMonths": "30",
+            "elapsedMonths": "30",
+            "fineMonths": "3.00",
+            "employerTransfer": false
+          },
+          0
+        ],
+        "after": [
+          {
+            "currentRent": "2000.00",
+            "totalMonths": "30",
+            "elapsedMonths": "31",
+            "fineMonths": "3.00",
+            "employerTransfer": false
+          },
+          0
+        ]
+      },
+      "ruleSetWindowBoundary": {
+        "basis": "BR-RULESET-WINDOW: Reference window active through 2027-01-15, rejected on 2027-01-16",
+        "field": "currentRent",
+        "outputId": "newRent",
+        "before": [
+          {
+            "evaluationDate": "2026-11-01"
+          },
+          262050
+        ],
+        "at": [
+          {
+            "evaluationDate": "2027-01-15"
+          },
+          262050
+        ],
+        "after": [
+          {
+            "evaluationDate": "2027-01-16"
+          },
+          null
+        ]
+      }
+    }
+  }
+}

@@ -76,6 +76,51 @@ test('calculation engine accuracy for IPCA/IGP-M reajuste and Lei 8.245/91 Art. 
   assert.equal(mExempt.proportionalFine, 0);
   assert.equal(mExempt.isExempt, true);
   assert.equal(mExempt.savings, 7500);
+
+  // LAW-SPEC Case 3: Deflation signed rate (-1.05% on R$2,500)
+  const rNeg2500 = calc.computeReajuste({ currentRent: 2500, indexPreset: 'custom', ratePct: -1.05, floorAtZeroIfNegative: false });
+  assert.equal(rNeg2500.ratePct, -1.05);
+  assert.equal(rNeg2500.newRent, 2473.75);
+  assert.equal(rNeg2500.monthlyDiff, -26.25);
+  assert.equal(rNeg2500.annualDiff, -315);
+
+  // LAW-SPEC Case 4: Zero-floor clause freezes negative rate at 0%
+  const rFloor = calc.computeReajuste({ currentRent: 2000, indexPreset: 'custom', ratePct: -3, floorAtZeroIfNegative: true });
+  assert.equal(rFloor.activeRatePct, -3);
+  assert.equal(rFloor.ratePct, 0);
+  assert.equal(rFloor.zeroFloorApplied, true);
+  assert.equal(rFloor.newRent, 2000);
+  assert.equal(rFloor.monthlyDiff, 0);
+
+  // LAW-SPEC Case 7a & IEEE-754 float fix (R$125.00 exact half-cent ties)
+  const rHalfTie = calc.computeReajuste({ currentRent: 125, indexPreset: 'custom', ratePct: -0.02, floorAtZeroIfNegative: false });
+  assert.equal(rHalfTie.newRent, 124.98);
+  assert.equal(rHalfTie.monthlyDiff, -0.02);
+  assert.equal(rHalfTie.igpmNewRent, 132.83); // exact BigInt HALF_UP (legacy float gave 132.82)
+
+  // LAW-SPEC Case 7b: Repeating third rounding conservation
+  const mThird = calc.computeMulta({ currentRent: 1000, totalMonths: 3, elapsedMonths: 2, fineMonths: 1, employerTransfer: false });
+  assert.equal(mThird.proportionalFine, 333.33);
+  assert.equal(mThird.savings, 666.67);
+  assert.equal(mThird.equivalentRentMonths, 0.33);
+
+  // Legacy v1 state without floorAtZeroIfNegative migrates cleanly with default false
+  const legacyV1 = calc.normalizeConfig({ mode: 'reajuste', currentRent: 2800, indexPreset: 'custom', ratePct: -1.05, totalMonths: 36, elapsedMonths: 14, fineMonths: 3, employerTransfer: false });
+  assert.equal(legacyV1.floorAtZeroIfNegative, false);
+  assert.equal(legacyV1.ratePct, -1.05);
+
+  // LAW_META & strict engine retraction on out-of-range inputs and expired window
+  assert.equal(calc.LAW_META.region, 'BR');
+  assert.equal(calc.LAW_META.reviewDue, '2027-01-15');
+  const retractedRate = calc.evaluateCalculator({ mode: 'reajuste', currentRent: '2500.00', indexPreset: 'custom', ratePct: '-150', floorAtZeroIfNegative: false, totalMonths: '30', elapsedMonths: '12', fineMonths: '3.00', employerTransfer: false }, { evaluationDate: '2026-12-31' });
+  assert.equal(retractedRate.actionsAllowed, false);
+  assert.equal(retractedRate.errorField, 'ratePct');
+  const expiredWin = calc.evaluateCalculator({ mode: 'reajuste', currentRent: '2500.00', indexPreset: 'ipca', ratePct: '4.82', floorAtZeroIfNegative: false, totalMonths: '30', elapsedMonths: '12', fineMonths: '3.00', employerTransfer: false }, { evaluationDate: '2027-01-16' });
+  assert.equal(expiredWin.actionsAllowed, false);
+  assert.equal(expiredWin.errorField, 'evaluationDate');
+  const dueNotice = calc.evaluateCalculator({ mode: 'reajuste', currentRent: '2500.00', indexPreset: 'ipca', ratePct: '4.82', floorAtZeroIfNegative: false, totalMonths: '30', elapsedMonths: '12', fineMonths: '3.00', employerTransfer: false }, { evaluationDate: '2026-12-31', now: new Date('2027-01-20T12:00:00Z') });
+  assert.equal(dueNotice.actionsAllowed, true);
+  assert.equal(dueNotice.reviewNotice.due, true);
 });
 
 test('one portable file with same version, full license, and exact dual-link whitelist', () => {

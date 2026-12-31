@@ -15,6 +15,7 @@ const DEFAULT_STATE = Object.freeze({
   currentRent: 2500,
   indexPreset: 'ipca',
   ratePct: 4.82,
+  floorAtZeroIfNegative: false,
   totalMonths: 30,
   elapsedMonths: 12,
   fineMonths: 3,
@@ -24,6 +25,7 @@ const DEFAULT_STATE = Object.freeze({
 let state = loadState();
 let lastUndoSnapshot = null;
 let toastTimer = 0;
+let activeInputError = null;
 
 function showToast(message, options = {}) {
   if (!toast || !toastText) return;
@@ -96,10 +98,23 @@ function formatSignedBRL(amount) {
 }
 
 function formatPct(pct) {
-  return Number(pct).toLocaleString(currentLang() === 'pt' ? 'pt-BR' : 'en-US', {
+  const num = Number(pct) || 0;
+  const prefix = num < 0 ? '−' : '';
+  return prefix + Math.abs(num).toLocaleString(currentLang() === 'pt' ? 'pt-BR' : 'en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+}
+
+function checkReviewDueBanner(t, reviewNotice) {
+  const banner = el('lawReviewBanner');
+  if (!banner) return;
+  const dueDate = LAW_META?.reviewDue || '';
+  const isDue = Boolean(reviewNotice?.due);
+  banner.hidden = !isDue;
+  if (isDue) {
+    banner.textContent = t.lawReviewBannerFmt.replace('{due}', dueDate);
+  }
 }
 
 function translate() {
@@ -209,7 +224,6 @@ function renderFineChart(multa) {
 
   const nodes = [];
 
-  // Horizontal gridlines (0, 50%, 100%)
   for (const frac of [0, 0.5, 1]) {
     const val = maxY * frac;
     const y = yOf(val);
@@ -224,7 +238,6 @@ function renderFineChart(multa) {
     }, label));
   }
 
-  // X-axis labels (0, mid, total)
   const midM = Math.round(totalM / 2);
   const ticks = totalM >= 4 ? [0, midM, totalM] : [0, totalM];
   for (const m of ticks) {
@@ -233,20 +246,17 @@ function renderFineChart(multa) {
     }, m + 'm'));
   }
 
-  // Full fine dashed ceiling line
   nodes.push(svgEl('line', {
     x1: pad.left, y1: yOf(multa.fullFine), x2: W - pad.right, y2: yOf(multa.fullFine),
     stroke: '#b7b4a6', 'stroke-width': 1.2, 'stroke-dasharray': '4 4'
   }));
 
-  // Proportional decay curve
   const pts = multa.points.map(p => `${xOf(p.month).toFixed(1)},${yOf(p.fine).toFixed(1)}`).join(' ');
   nodes.push(svgEl('polyline', {
     fill: 'none', stroke: '#2f5746', 'stroke-width': 2.6,
     'stroke-linejoin': 'round', points: pts
   }));
 
-  // Current elapsed month marker
   const cx = xOf(multa.elapsedMonths);
   const cy = yOf(multa.proportionalFine);
   nodes.push(svgEl('line', {
@@ -257,8 +267,46 @@ function renderFineChart(multa) {
     cx, cy, r: 6,
     fill: '#fffef9', stroke: '#2f5746', 'stroke-width': 2.5
   }));
+  nodes.push(svgEl('text', {
+    x: cx > W - 90 ? cx - 10 : cx + 10,
+    y: Math.max(pad.top + 12, cy - 8),
+    'text-anchor': cx > W - 90 ? 'end' : 'start',
+    fill: '#2f5746', 'font-size': 11, 'font-weight': 700
+  }, multa.elapsedMonths + 'm'));
 
   svg.replaceChildren(...nodes);
+}
+
+function updateInputErrorUI(t) {
+  const banner = el('inputErrorBanner');
+  if (!banner) return;
+  if (!activeInputError) {
+    banner.hidden = true;
+    banner.textContent = '';
+    return;
+  }
+  banner.hidden = false;
+  if (activeInputError === 'currentRent') banner.textContent = t.inputErrorRent;
+  else if (activeInputError === 'ratePct') banner.textContent = t.inputErrorRate;
+  else banner.textContent = t.inputErrorGeneric;
+}
+
+function retractHeroOutputs() {
+  el('reajusteHeroValue').textContent = '—';
+  el('reajusteActiveTag').textContent = '';
+  el('reajusteMonthlyDiff').textContent = '—';
+  el('reajusteAnnualDiff').textContent = '—';
+  el('compareIpcaVal').textContent = '—';
+  el('compareIgpmVal').textContent = '—';
+  el('compareNote').textContent = '';
+  el('multaHeroValue').textContent = '—';
+  el('multaEqMonths').textContent = '';
+  el('multaActiveTag').textContent = '';
+  el('multaSavedHint').textContent = '';
+  el('bdFullFine').textContent = '—';
+  el('bdRemaining').textContent = '—';
+  el('bdPropFine').textContent = '—';
+  el('bdSavings').textContent = '—';
 }
 
 function render() {
@@ -268,6 +316,9 @@ function render() {
   const reaj = computeReajuste(state);
   const multa = computeMulta(state);
 
+  checkReviewDueBanner(t, reaj.reviewNotice);
+  updateInputErrorUI(t);
+
   // Mode tabs & panels
   const isReajuste = state.mode === 'reajuste';
   el('modeReajuste').setAttribute('aria-selected', String(isReajuste));
@@ -275,51 +326,25 @@ function render() {
   el('reajusteSection').hidden = !isReajuste;
   el('multaSection').hidden = isReajuste;
 
-  // Shared rent input
+  // Shared rent input (preserve active user typing)
   const rentInput = el('rent');
   if (document.activeElement !== rentInput) rentInput.value = String(state.currentRent);
 
-  // Reajuste panel
-  el('reajusteHeroValue').textContent = formatBRL(reaj.newRent);
-  el('reajusteMonthlyDiff').textContent = formatSignedBRL(reaj.monthlyDiff);
-  el('reajusteAnnualDiff').textContent = formatSignedBRL(reaj.annualDiff);
-
+  // Preset & toggle button states
   for (const btn of document.querySelectorAll('[data-index]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.index === state.indexPreset));
   }
   const rateInput = el('rate');
   if (document.activeElement !== rateInput) rateInput.value = String(state.ratePct);
-  el('rateRange').value = String(Math.max(-5, Math.min(20, state.ratePct)));
-
-  el('compareIpcaVal').textContent = formatBRL(reaj.ipcaNewRent);
-  el('compareIgpmVal').textContent = formatBRL(reaj.igpmNewRent);
-  const maxBar = Math.max(reaj.ipcaNewRent, reaj.igpmNewRent, 1);
-  el('compareIpcaBar').style.width = ((reaj.ipcaNewRent / maxBar) * 100).toFixed(1) + '%';
-  el('compareIgpmBar').style.width = ((reaj.igpmNewRent / maxBar) * 100).toFixed(1) + '%';
-  el('compareNote').textContent = t.compareNote.replace('{amount}', formatBRL(reaj.igpmVsIpcaAnnual));
-
-  // Multa panel
-  el('multaHeroValue').textContent = formatBRL(multa.proportionalFine);
-  const badge = el('multaBadge');
-  if (multa.isExempt) {
-    badge.dataset.status = 'exempt';
-    badge.textContent = t.multaBadgeExempt;
-  } else if (multa.isIndeterminate) {
-    badge.dataset.status = 'safe';
-    badge.textContent = t.multaBadgeIndet;
+  if (activeInputError === 'ratePct') {
+    el('rateRange').disabled = true;
   } else {
-    badge.dataset.status = 'warn';
-    badge.textContent = t.multaBadgeActive;
+    syncAmountRange(el('rateRange'), document.getElementById('rate'), state.ratePct);
   }
 
-  const eqStr = multa.equivalentRentMonths.toLocaleString(code === 'pt' ? 'pt-BR' : 'en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-  el('multaEqMonths').textContent = t.eqMonthsFmt.replace('{m}', eqStr);
-  el('multaSavedHint').textContent = multa.isIndeterminate && !multa.isExempt
-    ? t.indeterminateNote
-    : t.fineSavedFmt.replace('{saved}', formatBRL(multa.savings));
+  const floorBtn = el('floorZeroToggle');
+  floorBtn.setAttribute('aria-pressed', String(state.floorAtZeroIfNegative));
+  el('floorZeroState').textContent = state.floorAtZeroIfNegative ? t.floorZeroOn : t.floorZeroOff;
 
   for (const btn of document.querySelectorAll('[data-term]')) {
     btn.setAttribute('aria-pressed', String(Number(btn.dataset.term) === state.totalMonths));
@@ -344,6 +369,59 @@ function render() {
   exemptBtn.setAttribute('aria-pressed', String(state.employerTransfer));
   el('exemptState').textContent = state.employerTransfer ? t.exemptOn : t.exemptOff;
 
+  const copyBtn = el('copySummary');
+  copyBtn.disabled = Boolean(activeInputError);
+
+  if (activeInputError) {
+    retractHeroOutputs();
+    return;
+  }
+
+  // Reajuste hero & benchmark
+  el('reajusteHeroValue').textContent = formatBRL(reaj.newRent);
+  const idxLabel = state.indexPreset === 'ipca' ? 'IPCA (nov/2026)'
+    : state.indexPreset === 'igpm' ? 'IGP-M (nov/2026)'
+    : t.presetCustom;
+  el('reajusteActiveTag').textContent = reaj.zeroFloorApplied
+    ? t.reajusteTagFloor.replace('{raw}', formatPct(reaj.activeRatePct))
+    : `${idxLabel} · ${formatPct(reaj.ratePct)}%`;
+  el('reajusteMonthlyDiff').textContent = formatSignedBRL(reaj.monthlyDiff);
+  el('reajusteAnnualDiff').textContent = formatSignedBRL(reaj.annualDiff);
+
+  el('compareIpcaVal').textContent = formatBRL(reaj.ipcaNewRent);
+  el('compareIgpmVal').textContent = formatBRL(reaj.igpmNewRent);
+  const maxBar = Math.max(reaj.ipcaNewRent, reaj.igpmNewRent, 1);
+  el('compareIpcaBar').style.width = ((reaj.ipcaNewRent / maxBar) * 100).toFixed(1) + '%';
+  el('compareIgpmBar').style.width = ((reaj.igpmNewRent / maxBar) * 100).toFixed(1) + '%';
+  el('compareNote').textContent = t.compareNote.replace('{amount}', formatBRL(reaj.igpmVsIpcaAnnual));
+
+  // Multa hero & chart
+  el('multaHeroValue').textContent = formatBRL(multa.proportionalFine);
+  const badge = el('multaBadge');
+  if (multa.isExempt) {
+    badge.dataset.status = 'exempt';
+    badge.textContent = t.multaBadgeExempt;
+  } else if (multa.isIndeterminate) {
+    badge.dataset.status = 'safe';
+    badge.textContent = t.multaBadgeIndet;
+  } else {
+    badge.dataset.status = 'warn';
+    badge.textContent = t.multaBadgeActive;
+  }
+
+  const eqStr = multa.equivalentRentMonths.toLocaleString(code === 'pt' ? 'pt-BR' : 'en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  el('multaEqMonths').textContent = t.eqMonthsFmt.replace('{m}', eqStr);
+  el('multaActiveTag').textContent = t.multaTermTagFmt
+    .replace('{rem}', String(multa.remainingMonths))
+    .replace('{total}', String(multa.totalMonths))
+    .replace('{rent}', formatBRL(multa.currentRent));
+  el('multaSavedHint').textContent = multa.isIndeterminate && !multa.isExempt
+    ? t.indeterminateNote
+    : t.fineSavedFmt.replace('{saved}', formatBRL(multa.savings));
+
   el('bdFullFine').textContent = formatBRL(multa.fullFine);
   el('bdRemaining').textContent = multa.remainingMonths + 'm';
   el('bdPropFine').textContent = formatBRL(multa.proportionalFine);
@@ -361,8 +439,25 @@ for (const btn of [el('modeReajuste'), el('modeMulta')]) {
   };
 }
 
+// Strict validation helper powered directly by calculator-kit engine
+function validateRawField(field, rawValue) {
+  const probe = evaluateCalculator({
+    mode: state.mode,
+    currentRent: field === 'currentRent' ? rawValue : String(state.currentRent),
+    indexPreset: field === 'ratePct' ? 'custom' : state.indexPreset,
+    ratePct: field === 'ratePct' ? rawValue : String(state.ratePct),
+    floorAtZeroIfNegative: state.floorAtZeroIfNegative,
+    totalMonths: String(state.totalMonths),
+    elapsedMonths: String(state.elapsedMonths),
+    fineMonths: String(state.fineMonths),
+    employerTransfer: state.employerTransfer
+  });
+  return probe;
+}
+
 // Shared rent controls
 function updateRent(next) {
+  activeInputError = null;
   state = normalizeConfig({ ...state, currentRent: next });
   saveState();
   render();
@@ -370,14 +465,27 @@ function updateRent(next) {
 el('rentDown').onclick = () => updateRent(state.currentRent - 100);
 el('rentUp').onclick = () => updateRent(state.currentRent + 100);
 el('rent').oninput = () => {
-  const v = Number(el('rent').value);
-  if (Number.isFinite(v) && v >= 100) updateRent(v);
+  const raw = el('rent').value.trim();
+  const res = validateRawField('currentRent', raw);
+  if (!res.actionsAllowed && res.errorField === 'currentRent') {
+    activeInputError = 'currentRent';
+    render();
+    return;
+  }
+  updateRent(Number(raw));
 };
-el('rent').onblur = () => { el('rent').value = String(state.currentRent); };
+el('rent').onblur = () => {
+  if (activeInputError === 'currentRent') {
+    render();
+    return;
+  }
+  el('rent').value = String(state.currentRent);
+};
 
 // Reajuste controls
 for (const btn of document.querySelectorAll('[data-index]')) {
   btn.onclick = () => {
+    activeInputError = null;
     const preset = btn.dataset.index;
     const rate = preset === 'ipca' ? BR_RENT_CONSTANTS.ipca12m
       : preset === 'igpm' ? BR_RENT_CONSTANTS.igpm12m
@@ -389,6 +497,7 @@ for (const btn of document.querySelectorAll('[data-index]')) {
 }
 
 function updateRate(next) {
+  activeInputError = null;
   state = normalizeConfig({ ...state, indexPreset: 'custom', ratePct: next });
   saveState();
   render();
@@ -396,11 +505,30 @@ function updateRate(next) {
 el('rateDown').onclick = () => updateRate(state.ratePct - 0.5);
 el('rateUp').onclick = () => updateRate(state.ratePct + 0.5);
 el('rate').oninput = () => {
-  const v = Number(el('rate').value);
-  if (Number.isFinite(v)) updateRate(v);
+  const raw = el('rate').value.trim();
+  const res = validateRawField('ratePct', raw);
+  if (!res.actionsAllowed && res.errorField === 'ratePct') {
+    state = normalizeConfig({ ...state, indexPreset: 'custom' });
+    activeInputError = 'ratePct';
+    render();
+    return;
+  }
+  updateRate(Number(raw));
 };
-el('rate').onblur = () => { el('rate').value = String(state.ratePct); };
+el('rate').onblur = () => {
+  if (activeInputError === 'ratePct') {
+    render();
+    return;
+  }
+  el('rate').value = String(state.ratePct);
+};
 el('rateRange').oninput = () => updateRate(Number(el('rateRange').value));
+
+el('floorZeroToggle').onclick = () => {
+  state = normalizeConfig({ ...state, floorAtZeroIfNegative: !state.floorAtZeroIfNegative });
+  saveState();
+  render();
+};
 
 // Multa controls
 for (const btn of document.querySelectorAll('[data-term]')) {
@@ -455,7 +583,7 @@ el('exemptToggle').onclick = () => {
 // Direct click scrubbing on fine SVG
 el('fineSvg').addEventListener('pointerdown', e => {
   const svg = el('fineSvg');
-  if (!svg) return;
+  if (!svg || activeInputError) return;
   const rect = svg.getBoundingClientRect();
   if (!rect.width) return;
   const svgX = ((e.clientX - rect.left) / rect.width) * 640;
@@ -463,8 +591,9 @@ el('fineSvg').addEventListener('pointerdown', e => {
   updateElapsed(Math.round(t * state.totalMonths));
 });
 
-// Copy summary
+// Copy summary (blocked when inputs are invalid / outputs retracted)
 el('copySummary').onclick = async () => {
+  if (activeInputError) return;
   const t = messages[currentLang()];
   let text;
   if (state.mode === 'reajuste') {
@@ -515,6 +644,7 @@ el('copySummary').onclick = async () => {
 // Reset + Undo
 el('resetBtn').onclick = () => {
   lastUndoSnapshot = { ...state };
+  activeInputError = null;
   state = normalizeConfig(DEFAULT_STATE);
   saveState();
   render();
@@ -523,6 +653,7 @@ el('resetBtn').onclick = () => {
 
 undoBtn.onclick = () => {
   if (!lastUndoSnapshot) return;
+  activeInputError = null;
   state = normalizeConfig(lastUndoSnapshot);
   lastUndoSnapshot = null;
   saveState();
@@ -555,3 +686,19 @@ window.addEventListener('unhandledrejection', () => {
 });
 
 translate();
+
+// Use the existing input domain. Anchor the native step grid at the accepted
+// amount so a keyboard step and its reverse preserve any fractional offset.
+function syncAmountRange(range, input, value) {
+  const low = Number(input.min);
+  const high = Number(input.max);
+  const step = Number(range.step);
+  const valid = Number.isFinite(value) && value >= low && value <= high;
+  range.disabled = !valid;
+  if (!valid) return;
+  const below = Math.floor((value - low) / step + 1e-8);
+  const above = Math.floor((high - value) / step + 1e-8);
+  range.min = String(Number((value - below * step).toFixed(8)));
+  range.max = String(Number((value + above * step).toFixed(8)));
+  range.value = String(value);
+}
